@@ -2,6 +2,7 @@
 @using BookShop.Core.Models.Queries
 @using System.Security.Claims
 @using BookShop.Data
+@using static BookShop.Infrastructure.Data.DataConstants
 @inject ApplicationDbContext context
 @model PaperQueryModel
 @{
@@ -69,7 +70,7 @@
 						<h5 class="card-title">@paper.Size</h5>
 						<h6 class="card-subtitle mb-2 text-body-secondary">@paper.Color</h6>
 						<p>Manufacturer: @paper.Manufacturer</p>
-						@if (User.FindFirst(ClaimTypes.NameIdentifier).Value == paper.OwnerId || User.IsInRole("Administrator"))
+						@if (User.FindFirst(ClaimTypes.NameIdentifier).Value == paper.OwnerId || User.IsInRole(AdminRole))
 						{
 							<form>
 								<button asp-area="Shop" asp-controller="Paper" asp-action="Edit" name="id" value="@paper.Id" class="btn btn-warning">Edit</button>
