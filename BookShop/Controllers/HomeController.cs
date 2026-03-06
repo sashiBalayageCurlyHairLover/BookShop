@@ -1,4 +1,4 @@
-﻿using BookShop.Models;
+using BookShop.Models;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 
@@ -17,9 +17,21 @@ namespace BookShop.Controllers
         {
             if (User?.Identity?.IsAuthenticated ?? false)
             {
-                return RedirectToAction("All", "Book");
+                return RedirectToAction("All", "Book", new { area = "Shop" });
             }
 
+            return View();
+        }
+
+        [Route("/Home/NotFound")]
+        public IActionResult PageNotFound()
+        {
+            return View("NotFound");
+        }
+
+        [Route("/Home/InternalServerError")]
+        public IActionResult InternalServerError()
+        {
             return View();
         }
 

@@ -40,5 +40,27 @@ namespace BookShop.Infrastructure.Data
         
         public const int ContactMessageSenderNameMinLength = 3;
 		public const int ContactMessageSenderNameMaxLength = 20;
-	}
+
+        public const string AdminRole = "Administrator";
+
+        public const string EditBookId = "EditBookId";
+        public const string EditBookAuthorId = "EditBookAuthorId";
+        public const string DeleteBookId = "DeleteBookId";
+        public const string BuyBookId = "BuyBookId";
+        public const string SellBookId = "SellBookId";
+
+        public const string EditPenOwnerId = "EditPenOwnerId";
+        public const string EditPenId = "EditPenId";
+        public const string DeletePenId = "DeletePenId";
+        public const string BuyPenId = "BuyPenId";
+        public const string SellPenId = "SellPenId";
+
+        public const string EditPaperId = "EditPaperId";
+        public const string EditPaperOwnerId = "EditPaperOwnerId";
+        public const string DeletePaperId = "DeletePaperId";
+        public const string BuyPaperId = "BuyPaperId";
+        public const string SellPaperId = "SellPaperId";
+
+        public const string DeleteContactMessageId = "DeleteContactMessageId";
+    }
 }

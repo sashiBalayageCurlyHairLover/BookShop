@@ -1,4 +1,5 @@
 ﻿using BookShop.Core.Models;
+using BookShop.Core.Models.Queries;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,6 +16,11 @@ namespace BookShop.Core.Contracts
 
         Task DeleteAsync(int id);
 
-        Task<BookViewModel> GetByIdAsync(int id);
+        Task<BookViewModel?> GetByIdAsync(int id);
+
+        Task<BookQueryModel> AllAsync(
+            string? searchTerm = null,
+            int currentPage = 1,
+            int booksPerPage = 1);
     }
 }

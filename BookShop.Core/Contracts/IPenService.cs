@@ -1,4 +1,5 @@
 ﻿using BookShop.Core.Models;
+using BookShop.Core.Models.Queries;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,6 +16,11 @@ namespace BookShop.Core.Contracts
 
         Task EditAsync(PenViewModel model);
 
-        Task<PenViewModel> GetByIdAsync(int id);
+        Task<PenViewModel?> GetByIdAsync(int id);
+
+        Task<PenQueryModel> AllAsync(
+            string? searchTerm = null,
+            int currentPage = 1,
+            int pensPerPage = 1);
     }
 }
