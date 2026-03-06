@@ -1,5 +1,6 @@
 ﻿using BookShop.Core.Contracts;
 using BookShop.Core.Models;
+using BookShop.Core.Models.Queries;
 using BookShop.Data;
 using BookShop.Infrastructure.Data.Models;
 using Microsoft.EntityFrameworkCore;
@@ -38,9 +39,11 @@ namespace BookShop.Core.Services
         public async Task DeleteAsync(int id)
         {
             var entity = await _context.Books.FindAsync(id);
-
-            _context.Books.Remove(entity);
-            await _context.SaveChangesAsync();
+            if (entity != null)
+            {
+                _context.Books.Remove(entity);
+                await _context.SaveChangesAsync();
+            }
         }
 
         public async Task EditAsync(BookViewModel model)
@@ -58,7 +61,7 @@ namespace BookShop.Core.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task<BookViewModel> GetByIdAsync(int id)
+        public async Task<BookViewModel?> GetByIdAsync(int id)
         {
             return await _context.Books.Where(b => b.Id == id).Select(b => new BookViewModel()
             {
@@ -67,7 +70,43 @@ namespace BookShop.Core.Services
                 Id = b.Id,
                 PublishDate = b.PublishDate,
                 Title = b.Title
-            }).FirstAsync();
+            }).FirstOrDefaultAsync();
+        }
+
+        public async Task<BookQueryModel> AllAsync(
+            string? searchTerm = null,
+            int currentPage = 1,
+            int booksPerPage = 1)
+        {
+            var books = _context.Books.AsQueryable();
+
+            if (!string.IsNullOrEmpty(searchTerm))
+            {
+                books = books.Where(b => b.Title.Contains(searchTerm) ||
+                    b.Description.Contains(searchTerm));
+            }
+
+            var totalBooks = await books.CountAsync();
+
+            var booksResult = await books
+                .Skip((currentPage - 1) * booksPerPage)
+                .Take(booksPerPage)
+                .Select(b => new BookViewModel()
+                {
+                    Id = b.Id,
+                    Title = b.Title,
+                    Description = b.Description,
+                    PublishDate = b.PublishDate,
+                    AuthorId = b.AuthorId
+                }).ToListAsync();
+
+            return new BookQueryModel
+            {
+                Books = booksResult,
+                TotalBooksCount = totalBooks,
+                CurrentPage = currentPage,
+                SearchTerm = searchTerm
+            };
         }
     }
 }

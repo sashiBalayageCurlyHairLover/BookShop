@@ -1,4 +1,5 @@
 ﻿using BookShop.Core.Models;
+using BookShop.Core.Models.Queries;
 using BookShop.Core.Services;
 using BookShop.Data;
 using BookShop.Infrastructure.Data.Models;
@@ -6,9 +7,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using static BookShop.Infrastructure.Data.DataConstants;
 
-namespace BookShop.Controllers
+namespace BookShop.Areas.Shop.Controllers
 {
+    [Area("Shop")]
     [Authorize]
     public class BookController : Controller
     {
@@ -21,18 +24,17 @@ namespace BookShop.Controllers
             _bookService = bookService;
         }
 
-        public async Task<IActionResult> All()
+        public async Task<IActionResult> All([FromQuery] BookQueryModel query)
         {
-            var model = await _context.Books.Select(b => new BookViewModel()
-            {
-                Id = b.Id,
-                Title = b.Title,
-                Description = b.Description,
-                PublishDate = b.PublishDate,
-                AuthorId = b.AuthorId
-            }).ToListAsync();
+            var result = await _bookService.AllAsync(
+                query.SearchTerm,
+                query.CurrentPage,
+                BookQueryModel.BooksPerPage);
 
-            return View(model);
+            query.TotalBooksCount = result.TotalBooksCount;
+            query.Books = result.Books;
+
+            return View(query);
         }
 
         [HttpGet]
@@ -46,7 +48,7 @@ namespace BookShop.Controllers
         {
             if (!ModelState.IsValid)
             {
-                return RedirectToAction(nameof(All));
+                return View(model);
             }
 
             model.AuthorId = GetUserId();
@@ -58,23 +60,23 @@ namespace BookShop.Controllers
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            if (await _context.Books.FindAsync(id) == null)
+            var model = await _bookService.GetByIdAsync(id);
+
+            if (model == null)
             {
                 return RedirectToAction(nameof(All));
             }
 
-            var model = await _bookService.GetByIdAsync(id);
-
             if (GetUserId() != model.AuthorId)
             {
-                if (!User.IsInRole("Administrator"))
+                if (!User.IsInRole(AdminRole))
                 {
                     return RedirectToAction(nameof(All));
                 }
             }
 
-            TempData["EditBookId"] = id;
-            TempData["EditBookAuthorId"] = model.AuthorId;
+            TempData[EditBookId] = id;
+            TempData[EditBookAuthorId] = model.AuthorId;
 
             return View(model);
         }
@@ -84,11 +86,11 @@ namespace BookShop.Controllers
         {
             if (!ModelState.IsValid)
             {
-                return RedirectToAction(nameof(All));
+                return View(model);
             }
 
-            model.Id = (int)TempData["EditBookId"];
-            model.AuthorId = TempData["EditBookAuthorId"].ToString();
+            model.Id = (int)TempData[EditBookId];
+            model.AuthorId = TempData[EditBookAuthorId].ToString();
 
             await _bookService.EditAsync(model);
 
@@ -98,22 +100,22 @@ namespace BookShop.Controllers
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
-            if (await _context.Books.FindAsync(id) == null)
+            var entity = await _context.Books.FindAsync(id);
+
+            if (entity == null)
             {
                 return RedirectToAction(nameof(All));
             }
 
-            var entity = await _context.Books.FindAsync(id);
-
             if (GetUserId() != entity.AuthorId)
             {
-                if (!User.IsInRole("Administrator"))
+                if (!User.IsInRole(AdminRole))
                 {
                     return RedirectToAction(nameof(All));
                 }
             }
 
-            TempData["DeleteBookId"] = id;
+            TempData[DeleteBookId] = id;
 
             return View();
         }
@@ -121,11 +123,18 @@ namespace BookShop.Controllers
         [HttpPost]
         public async Task<IActionResult> Delete()
         {
-            int id = (int)TempData["DeleteBookId"];
+            int id = (int)TempData[DeleteBookId];
 
-            if (GetUserId() != _context.Books.FindAsync(id).Result.AuthorId)
+            var entity = await _context.Books.FindAsync(id);
+
+            if (entity == null)
             {
-                if (!User.IsInRole("Administrator"))
+                return RedirectToAction(nameof(All));
+            }
+
+            if (GetUserId() != entity.AuthorId)
+            {
+                if (!User.IsInRole(AdminRole))
                 {
                     return RedirectToAction(nameof(All));
                 }
@@ -158,7 +167,7 @@ namespace BookShop.Controllers
                 return RedirectToAction(nameof(All));
             }
 
-            TempData["BuyBookId"] = id;
+            TempData[BuyBookId] = id;
 
             return View();
         }
@@ -166,7 +175,7 @@ namespace BookShop.Controllers
         [HttpPost]
         public async Task<IActionResult> Buy()
         {
-            int id = (int)TempData["BuyBookId"];
+            int id = (int)TempData[BuyBookId];
 
             var entity = await _context.Books.FindAsync(id);
 
@@ -212,7 +221,7 @@ namespace BookShop.Controllers
                 return RedirectToAction(nameof(All));
             }
 
-            TempData["SellBookId"] = id;
+            TempData[SellBookId] = id;
 
             return View();
         }
@@ -220,7 +229,7 @@ namespace BookShop.Controllers
         [HttpPost]
         public async Task<IActionResult> Sell()
         {
-            int id = (int)TempData["SellBookId"];
+            int id = (int)TempData[SellBookId];
 
             var entity = await _context.Books.FindAsync(id);
 

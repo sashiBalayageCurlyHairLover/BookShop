@@ -1,4 +1,5 @@
 ﻿using BookShop.Core.Models;
+using BookShop.Core.Models.Queries;
 using BookShop.Core.Services;
 using BookShop.Data;
 using BookShop.Infrastructure.Data.Models;
@@ -6,9 +7,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using static BookShop.Infrastructure.Data.DataConstants;
 
-namespace BookShop.Controllers
+namespace BookShop.Areas.Shop.Controllers
 {
+    [Area("Shop")]
     [Authorize]
     public class PenController : Controller
     {
@@ -21,19 +24,17 @@ namespace BookShop.Controllers
             _context = context;
         }
         
-        public async Task<IActionResult> All()
+        public async Task<IActionResult> All([FromQuery] PenQueryModel query)
         {
-            var model = await _context.Pens.Select(x => new PenViewModel()
-            { 
-                Id = x.Id,
-                Manufacturer = x.Manufacturer,
-                OwnerId = x.OwnerId,
-                InkCapacity = x.InkCapacity,
-                PenColor = x.PenColor
-            })
-                .ToListAsync();
+            var result = await _service.AllAsync(
+                query.SearchTerm,
+                query.CurrentPage,
+                PenQueryModel.PensPerPage);
 
-            return View(model);
+            query.TotalPensCount = result.TotalPensCount;
+            query.Pens = result.Pens;
+
+            return View(query);
         }
 
         [HttpGet]
@@ -47,7 +48,7 @@ namespace BookShop.Controllers
         {
             if (!ModelState.IsValid)
             {
-                return RedirectToAction(nameof(All)); 
+                return View(model);
             }
 
             model.OwnerId = GetUserId();
@@ -68,14 +69,14 @@ namespace BookShop.Controllers
 
             if (entity.OwnerId != GetUserId())
             {
-				if (!User.IsInRole("Administrator"))
+				if (!User.IsInRole(AdminRole))
 				{
 					return RedirectToAction(nameof(All));
 				}
 			}
 
-            TempData["EditPenOwnerId"] = entity.OwnerId;
-            TempData["EditPenId"] = id;
+            TempData[EditPenOwnerId] = entity.OwnerId;
+            TempData[EditPenId] = id;
 
             var model = new PenViewModel()
             {
@@ -94,18 +95,21 @@ namespace BookShop.Controllers
         {
             if (!ModelState.IsValid)
             {
-                return RedirectToAction(nameof(All));
+                return View(model);
             }
 
-            string id = TempData["EditPenOwnerId"].ToString();
+            string id = TempData[EditPenOwnerId].ToString();
 
             if (id != GetUserId())
             {
-                return RedirectToAction(nameof(All));
+                if (!User.IsInRole(AdminRole))
+                {
+                    return RedirectToAction(nameof(All));
+                }
             }
 
             model.OwnerId = id;
-            model.Id = (int)TempData["EditPenId"];
+            model.Id = (int)TempData[EditPenId];
             await _service.EditAsync(model);
 
             return RedirectToAction(nameof(All));
@@ -123,13 +127,13 @@ namespace BookShop.Controllers
 
             if (viewModel.OwnerId != GetUserId())
             {
-				if (!User.IsInRole("Administrator"))
+				if (!User.IsInRole(AdminRole))
 				{
 					return RedirectToAction(nameof(All));
 				}
 			}
 
-            TempData["DeletePenId"] = id;
+            TempData[DeletePenId] = id;
 
             return View();
         }
@@ -137,7 +141,7 @@ namespace BookShop.Controllers
         [HttpPost]
         public async Task<IActionResult> Delete()
         {
-            int id = (int)TempData["DeletePenId"];
+            int id = (int)TempData[DeletePenId];
 
             var viewModel = await _service.GetByIdAsync(id);
 
@@ -148,7 +152,7 @@ namespace BookShop.Controllers
 
             if (viewModel.OwnerId != GetUserId())
             {
-				if (!User.IsInRole("Administrator"))
+				if (!User.IsInRole(AdminRole))
 				{
 					return RedirectToAction(nameof(All));
 				}
@@ -186,7 +190,7 @@ namespace BookShop.Controllers
                 return RedirectToAction(nameof(All));
             }
 
-            TempData["BuyPenId"] = id;
+            TempData[BuyPenId] = id;
 
             return View();
         }
@@ -194,7 +198,7 @@ namespace BookShop.Controllers
         [HttpPost]
         public async Task<IActionResult> Buy()
         {
-            int id = (int)TempData["BuyPenId"];
+            int id = (int)TempData[BuyPenId];
 
             var entity = await _context.Pens.FindAsync(id);
 
@@ -240,7 +244,7 @@ namespace BookShop.Controllers
                 return RedirectToAction(nameof(All));
             }
 
-            TempData["SellPenId"] = id;
+            TempData[SellPenId] = id;
 
             return View();
         }
@@ -248,7 +252,7 @@ namespace BookShop.Controllers
         [HttpPost]
         public async Task<IActionResult> Sell()
         {
-            int id = (int)TempData["SellPenId"];
+            int id = (int)TempData[SellPenId];
 
             var entity = await _context.Pens.FindAsync(id);
 

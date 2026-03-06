@@ -1,5 +1,6 @@
 ﻿using BookShop.Core.Contracts;
 using BookShop.Core.Models;
+using BookShop.Core.Models.Queries;
 using BookShop.Data;
 using BookShop.Infrastructure.Data.Models;
 using Microsoft.EntityFrameworkCore;
@@ -38,9 +39,11 @@ namespace BookShop.Core.Services
         public async Task DeleteAsync(int id)
         {
             var entity = await _context.Pens.FindAsync(id);
-
-            _context.Remove(entity);
-            await _context.SaveChangesAsync();
+            if (entity != null)
+            {
+                _context.Remove(entity);
+                await _context.SaveChangesAsync();
+            }
         }
 
         public async Task EditAsync(PenViewModel model)
@@ -58,7 +61,7 @@ namespace BookShop.Core.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task<PenViewModel> GetByIdAsync(int id)
+        public async Task<PenViewModel?> GetByIdAsync(int id)
         {
             return await _context.Pens.Where(p => p.Id == id).Select(p => new PenViewModel()
             {
@@ -67,7 +70,43 @@ namespace BookShop.Core.Services
                 OwnerId = p.OwnerId,
                 InkCapacity = p.InkCapacity,
                 PenColor = p.PenColor
-            }).FirstAsync();
+            }).FirstOrDefaultAsync();
+        }
+
+        public async Task<PenQueryModel> AllAsync(
+            string? searchTerm = null,
+            int currentPage = 1,
+            int pensPerPage = 1)
+        {
+            var pens = _context.Pens.AsQueryable();
+
+            if (!string.IsNullOrEmpty(searchTerm))
+            {
+                pens = pens.Where(p => p.PenColor.Contains(searchTerm) ||
+                    p.Manufacturer.Contains(searchTerm));
+            }
+
+            var totalPens = await pens.CountAsync();
+
+            var pensResult = await pens
+                .Skip((currentPage - 1) * pensPerPage)
+                .Take(pensPerPage)
+                .Select(p => new PenViewModel()
+                {
+                    Id = p.Id,
+                    Manufacturer = p.Manufacturer,
+                    OwnerId = p.OwnerId,
+                    InkCapacity = p.InkCapacity,
+                    PenColor = p.PenColor
+                }).ToListAsync();
+
+            return new PenQueryModel
+            {
+                Pens = pensResult,
+                TotalPensCount = totalPens,
+                CurrentPage = currentPage,
+                SearchTerm = searchTerm
+            };
         }
     }
 }

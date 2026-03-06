@@ -1,5 +1,6 @@
 ﻿using BookShop.Core.Contracts;
 using BookShop.Core.Models;
+using BookShop.Core.Models.Queries;
 using BookShop.Data;
 using BookShop.Infrastructure.Data.Models;
 using Microsoft.EntityFrameworkCore;
@@ -39,9 +40,11 @@ namespace BookShop.Core.Services
         public async Task DeleteAsync(int id)
         {
             var entity = await _context.Papers.FindAsync(id);
-
-            _context.Papers.Remove(entity);
-            await _context.SaveChangesAsync();
+            if (entity != null)
+            {
+                _context.Papers.Remove(entity);
+                await _context.SaveChangesAsync();
+            }
         }
 
         public async Task EditAsync(PaperViewModel model)
@@ -59,7 +62,7 @@ namespace BookShop.Core.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task<PaperViewModel> GetByIdAsync(int id)
+        public async Task<PaperViewModel?> GetByIdAsync(int id)
         {
             return await _context.Papers.Where(p => p.Id == id).Select(p => new PaperViewModel()
             {
@@ -68,7 +71,44 @@ namespace BookShop.Core.Services
                 Size = p.Size,
                 Color = p.Color,
                 Id = p.Id
-            }).FirstAsync();
+            }).FirstOrDefaultAsync();
+        }
+
+        public async Task<PaperQueryModel> AllAsync(
+            string? searchTerm = null,
+            int currentPage = 1,
+            int papersPerPage = 1)
+        {
+            var papers = _context.Papers.AsQueryable();
+
+            if (!string.IsNullOrEmpty(searchTerm))
+            {
+                papers = papers.Where(p => p.Color.Contains(searchTerm) ||
+                    p.Manufacturer.Contains(searchTerm) ||
+                    p.Size.Contains(searchTerm));
+            }
+
+            var totalPapers = await papers.CountAsync();
+
+            var papersResult = await papers
+                .Skip((currentPage - 1) * papersPerPage)
+                .Take(papersPerPage)
+                .Select(p => new PaperViewModel()
+                {
+                    Id = p.Id,
+                    Color = p.Color,
+                    Manufacturer = p.Manufacturer,
+                    OwnerId = p.OwnerId,
+                    Size = p.Size
+                }).ToListAsync();
+
+            return new PaperQueryModel
+            {
+                Papers = papersResult,
+                TotalPapersCount = totalPapers,
+                CurrentPage = currentPage,
+                SearchTerm = searchTerm
+            };
         }
     }
 }

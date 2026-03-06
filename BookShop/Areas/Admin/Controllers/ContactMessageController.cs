@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using static BookShop.Infrastructure.Data.DataConstants;
 
-namespace BookShop.Controllers
+namespace BookShop.Areas.Admin.Controllers
 {
+	[Area("Admin")]
 	[Authorize]
 	public class ContactMessageController : Controller
 	{
@@ -18,7 +20,7 @@ namespace BookShop.Controllers
 			_context = context;
 		}
 
-		[Authorize(Roles = "Administrator")]
+		[Authorize(Roles = AdminRole)]
 		public async Task<IActionResult> All()
 		{
 			var model = await _context.ContactMessages.Select(x => new ContactMessageViewModel()
@@ -50,7 +52,7 @@ namespace BookShop.Controllers
 		{
 			if (!ModelState.IsValid)
 			{
-				return RedirectToAction("All", "Book");
+				return View(model);
 			}
 
 			var entity = new ContactMessage()
@@ -65,38 +67,38 @@ namespace BookShop.Controllers
             await _context.AddAsync(entity);
 			await _context.SaveChangesAsync();
 
-			return RedirectToAction("All", "Book");
+			return RedirectToAction("All", "Book", new { area = "Shop" });
 		}
 
-		[Authorize(Roles = "Administrator")]
+		[Authorize(Roles = AdminRole)]
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
-            if (await _context.ContactMessages.FindAsync(id) == null)
+            var entity = await _context.ContactMessages.FindAsync(id);
+
+            if (entity == null)
             {
                 return RedirectToAction(nameof(All));
             }
 
-            var entity = await _context.ContactMessages.FindAsync(id);
-
             if (GetUserId() != entity.SenderId)
             {
-                if (!User.IsInRole("Administrator"))
+                if (!User.IsInRole(AdminRole))
                 {
                     return RedirectToAction(nameof(All));
                 }
             }
 
-            TempData["DeleteContactMessageId"] = id;
+            TempData[DeleteContactMessageId] = id;
 
             return View();
         }
 
-        [Authorize(Roles = "Administrator")]
+        [Authorize(Roles = AdminRole)]
         [HttpPost]
         public async Task<IActionResult> Delete()
         {
-            int id = (int)TempData["DeleteContactMessageId"];
+            int id = (int)TempData[DeleteContactMessageId];
 
 			var entity = await _context.ContactMessages.FindAsync(id);
 
@@ -107,7 +109,7 @@ namespace BookShop.Controllers
 
 			if (GetUserId() != entity.SenderId)
             {
-                if (!User.IsInRole("Administrator"))
+                if (!User.IsInRole(AdminRole))
                 {
                     return RedirectToAction(nameof(All));
                 }

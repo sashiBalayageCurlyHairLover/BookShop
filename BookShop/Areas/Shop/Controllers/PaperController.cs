@@ -1,4 +1,5 @@
 ﻿using BookShop.Core.Models;
+using BookShop.Core.Models.Queries;
 using BookShop.Core.Services;
 using BookShop.Data;
 using BookShop.Infrastructure.Data.Models;
@@ -7,9 +8,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using static BookShop.Infrastructure.Data.DataConstants;
 
-namespace BookShop.Controllers
+namespace BookShop.Areas.Shop.Controllers
 {
+    [Area("Shop")]
 	[Authorize]
 	public class PaperController : Controller
 	{
@@ -26,18 +29,17 @@ namespace BookShop.Controllers
 			_roleManager = roleManager;
 		}
 
-		public async Task<IActionResult> All()
+		public async Task<IActionResult> All([FromQuery] PaperQueryModel query)
 		{
-			var model = await _context.Papers.Select(x => new PaperViewModel()
-			{
-				Id = x.Id,
-				Color = x.Color,
-				Manufacturer = x.Manufacturer,
-				OwnerId = x.OwnerId,
-				Size = x.Size
-			}).ToListAsync();
+            var result = await _service.AllAsync(
+                query.SearchTerm,
+                query.CurrentPage,
+                PaperQueryModel.PapersPerPage);
 
-			return View(model);
+            query.TotalPapersCount = result.TotalPapersCount;
+            query.Papers = result.Papers;
+
+            return View(query);
 		}
 
 		[HttpGet]
@@ -51,7 +53,7 @@ namespace BookShop.Controllers
 		{
 			if (!ModelState.IsValid)
 			{
-				return RedirectToAction(nameof(All));
+				return View(model);
 			}
 
 			model.OwnerId = GetUserId();
@@ -72,14 +74,14 @@ namespace BookShop.Controllers
 
 			if (GetUserId() != model.OwnerId)
 			{
-				if (!User.IsInRole("Administrator"))
+				if (!User.IsInRole(AdminRole))
 				{
 					return RedirectToAction(nameof(All));
 				}
 			}
 
-			TempData["EditPaperId"] = id;
-			TempData["EditPaperOwnerId"] = model.OwnerId;
+			TempData[EditPaperId] = id;
+			TempData[EditPaperOwnerId] = model.OwnerId;
 
 			return View(model);
 		}
@@ -89,11 +91,11 @@ namespace BookShop.Controllers
 		{
 			if (!ModelState.IsValid)
 			{
-				return RedirectToAction(nameof(All));
+				return View(model);
 			}
 
-			model.Id = (int)TempData["EditPaperId"];
-			model.OwnerId = TempData["EditPaperOwnerId"].ToString();
+			model.Id = (int)TempData[EditPaperId];
+			model.OwnerId = TempData[EditPaperOwnerId].ToString();
 
 			await _service.EditAsync(model);
 
@@ -103,22 +105,21 @@ namespace BookShop.Controllers
 		[HttpGet]
 		public async Task<IActionResult> Delete(int id)
 		{
-			if (await _context.Papers.FindAsync(id) == null)
+			var entity = await _context.Papers.FindAsync(id);
+			if (entity == null)
 			{
 				return RedirectToAction(nameof(All));
 			}
 
-			var entity = await _context.Papers.FindAsync(id);
-
 			if (GetUserId() != entity.OwnerId)
 			{
-				if (!User.IsInRole("Administrator"))
+				if (!User.IsInRole(AdminRole))
 				{
 					return RedirectToAction(nameof(All));
 				}
 			}
 
-			TempData["DeletePaperId"] = id;
+			TempData[DeletePaperId] = id;
 
 			return View();
 		}
@@ -126,11 +127,17 @@ namespace BookShop.Controllers
 		[HttpPost]
 		public async Task<IActionResult> Delete()
 		{
-			int id = (int)TempData["DeletePaperId"];
+			int id = (int)TempData[DeletePaperId];
 
-			if (GetUserId() != _context.Papers.FindAsync(id).Result.OwnerId)
+			var entity = await _context.Papers.FindAsync(id);
+			if (entity == null)
 			{
-				if (!User.IsInRole("Administrator"))
+				return RedirectToAction(nameof(All));
+			}
+
+			if (GetUserId() != entity.OwnerId)
+			{
+				if (!User.IsInRole(AdminRole))
 				{
 					return RedirectToAction(nameof(All));
 				}
@@ -168,7 +175,7 @@ namespace BookShop.Controllers
 				return RedirectToAction(nameof(All));
 			}
 
-			TempData["BuyPaperId"] = id;
+			TempData[BuyPaperId] = id;
 
 			return View();
 		}
@@ -176,7 +183,7 @@ namespace BookShop.Controllers
 		[HttpPost]
 		public async Task<IActionResult> Buy()
 		{
-			int id = (int)TempData["BuyPaperId"];
+			int id = (int)TempData[BuyPaperId];
 
 			var entity = await _context.Papers.FindAsync(id);
 
@@ -222,7 +229,7 @@ namespace BookShop.Controllers
 				return RedirectToAction(nameof(All));
 			}
 
-			TempData["SellPaperId"] = id;
+			TempData[SellPaperId] = id;
 
 			return View();
 		}
@@ -230,7 +237,7 @@ namespace BookShop.Controllers
 		[HttpPost]
 		public async Task<IActionResult> Sell()
 		{
-			int id = (int)TempData["SellPaperId"];
+			int id = (int)TempData[SellPaperId];
 
 			var entity = await _context.Papers.FindAsync(id);
 
